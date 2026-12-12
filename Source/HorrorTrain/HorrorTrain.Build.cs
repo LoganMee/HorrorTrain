@@ -13,6 +13,7 @@ public class HorrorTrain : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"ProceduralMeshComponent",
 			"InputCore",
 			"EnhancedInput",
 			"AIModule",

@@ -2,6 +2,20 @@
 
 Unreal Engine 5.9 C++ game project. Private repository: https://github.com/LoganMee/HorrorTrain
 
+## Last Service
+
+Open `HorrorTrain.uproject` and press **Play** in `/Game/LastService/L_Minase`. Use Default Player Start. The platform is visible in the editor; the train, collision, tunnel and journey are built when play starts.
+
+Look with the mouse, walk with WASD, hold Left Shift to hurry and hold Tab to check Naoki Sato's work pass and inventory. The train arrives at 30 seconds, passes for another 60 and brakes over the last 1.55 seconds. Board the open doors. The camera zooms in on the route display over the door. Once Naoki stands up automatically, follow the decreasing car numbers from 09 to 01.
+
+Use E to interact. Check the seats from different angles. You can stand on a seat, look up to work on the vent, or look down to step off. Roof crouching and the final crawl are automatic. Use WASD to steer, and look down to interact with hatches. On the keypad use 0-9 or arrows and E, Backspace to delete and Tab to leave. The final encounter retries from its entrance if caught. Use E at the brake and R after the credits appear to replay.
+
+For quick iteration, select **Minase | Last Service** in the Outliner and adjust Arrival Delay and Passing Duration under Schedule. Restore 30 and 60 before saving the map. The train runs along +X, with the station actor at the origin.
+
+The imported assets in `Content/LastService` are sufficient to play. To regenerate source media, run `python Tools/LineArt.py` and `python Tools/LineAudio.py` with Pillow, NumPy, SciPy and the Windows Yu Gothic Bold and Bahnschrift fonts installed. From the Unreal Python console, run `import runpy; service = runpy.run_path(unreal.Paths.project_dir() + 'Tools/ImportService.py')`, then `service['import_media']()` to update the atlas and import missing sounds or `service['night_print']()` to rebuild the material from `Tools/NightPrint.hlsl`. The importer skips existing sounds because replacing a loaded SoundWave can crash the UE 5.9 editor. To replace a sound, close Unreal, move its `.uasset` outside `Content` as a backup, reopen the project, and run the importer with the sound name, e.g. `service['import_media'](['Skid'])`. Restart the editor to load the new sound before playing.
+
+The editor development build includes a standalone route check. Launch `UnrealEditor.exe "<full path to HorrorTrain.uproject>" -game -ServiceTest -RenderOffscreen -windowed -ResX=1280 -ResY=720 -UseFixedTimeStep -FPS=30 -unattended -log=ServiceTest.log` with the editor closed. It uses simulated key events and scripted view rotations to board, watch the missed stop, recover and fit the handle, revisit the apparition, climb through the vent, cross the roof, try a wrong keypad code, unlock the door, pass the mannequin, fail and retry the final crawl, bolt the cab, brake, reach credits and restart. Check `Saved/Logs/ServiceTest.log` for `ServiceCheck: Replay` and inspect `Saved/Screenshots/WindowsEditor/Minase_*.png`. The check exits the standalone process automatically.
+
 ## Requirements
 
 Unreal Engine 5.9, Visual Studio 2022 with Game development with C++ and a Windows SDK, Git and Git LFS. Install Git LFS before cloning. Generated binaries, caches, IDE files, and local Python environments are excluded from Git.
