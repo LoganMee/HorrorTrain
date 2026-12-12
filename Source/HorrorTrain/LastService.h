@@ -29,6 +29,7 @@ public:
 	ACommuter();
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	void ShowSuit(bool Visible);
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Legs;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Sleeves;
@@ -73,6 +74,7 @@ public:
 	static constexpr int32 Hatch = Length*4+160;
 	static constexpr int32 RoofHeight = 298;
 	static constexpr int32 CrawlStart = Cab-1510;
+	static constexpr float LockDuration=6.85f;
 	static constexpr int32 MapSeat = 3*126;
 	static constexpr int32 MapSeatY = 73;
 	static constexpr int32 MapX = 755, MapZ = 225;
@@ -98,9 +100,27 @@ public:
 	bool Keypad=false, Unlocked=false, MannequinSeen=false;
 	FString Digits;
 	int32 KeyCursor=4, Screws=0, Kicks=0;
+	struct FKeypadLayout
+	{
+		FVector2D Center;
+		float Scale;
+		FKeypadLayout(float Width,float Height) : Center(Width*.5,Height*.5), Scale(FMath::Min(Width/1280,Height/720)) {}
+		FBox2D Rect(float X,float Y,float Width,float Height) const
+		{
+			const FVector2D Mid=Center+FVector2D(X,Y)*Scale, Half=FVector2D(Width,Height)*(.5*Scale);
+			return FBox2D(Mid-Half,Mid+Half);
+		}
+		FBox2D Body() const { return Rect(0,0,330,472); }
+		FBox2D Button(int32 Index) const { return Rect((Index%3-1)*94,(Index/3)*81-79,86,72); }
+	};
+	FVector2D LastKeypadPointer=FVector2D::ZeroVector;
+#if WITH_EDITOR
+	TOptional<FVector2D> TestKeypadPointer;
+#endif
+	void SetKeypad(APlayerController& Player,bool Open);
 	float Denied=0;
 	bool GhostGone=false, Crawling=false, Bolted=false;
-	int32 Strikes=0, Caught=0, DangerSide=0;
+	int32 Strikes=0, Caught=0, DangerSide=0, DoorHits=0;
 	float GrabTime=0, Retry=0, LockTime=0;
 	float Blink=0;
 	void Posture(ACharacter& Person, float Height);
@@ -122,10 +142,16 @@ private:
 	int32 CoachSlot = INDEX_NONE;
 	float StopOffset = 0;
 	float ClimbTime = 0;
+	float PanelTime = -1;
 	FVector ClimbFrom = FVector::ZeroVector;
 	bool TriedGate=false, SawWall=false, TriedRear=false;
 	UProceduralMeshComponent *VentCover=nullptr, *DollHair=nullptr, *StatusLED=nullptr;
-	UProceduralMeshComponent *Pursuer=nullptr, *Claw=nullptr, *Bolt=nullptr, *Headlights=nullptr;
+	UProceduralMeshComponent *Pursuer=nullptr, *FaceMesh=nullptr, *Bolt=nullptr, *Headlights=nullptr;
+	UProceduralMeshComponent *Upper[2]{}, *Lower[2]{}, *Hands[2]{}, *Thigh[2]{}, *Shin[2]{}, *Shoes[2]{};
+	UProceduralMeshComponent *Cuffs[2]{}, *Grips[2]{};
+	float ChaseTime=0, RunTime=0;
+	void PoseConductor(FVector Feet,float Bend,float ReachOut,float Grip,float Lift,float Facing,float Stride);
+	void LockCab(ACharacter& Person,float Dt);
 	UProceduralMeshComponent *Alert=nullptr, *SpeedDisplay=nullptr;
 	UBoxComponent *Barrier=nullptr;
 	float TurnTime=0, HairTime=0;

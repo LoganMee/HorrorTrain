@@ -64,7 +64,7 @@ void AServiceHUD::DrawHUD()
 		if (T>2.8f)
 		{
 			const float Fade=FMath::SmoothStep(2.8f,4.8f,T);
-			Line(TEXT("M I N A S E      /      0 0 : 0 0"),.5f,.32f,1.05f,Fade);
+			Line(TEXT("S E V E R N A Y A      /      0 0 : 0 0"),.5f,.32f,1.05f,Fade);
 			Line(TEXT("L A S T    S E R V I C E"),.5f,.415f,2.45f,Fade);
 			Line(TEXT("A GAME BY LOGAN"),.5f,.555f,1.18f,Fade);
 			Line(TEXT("Made with Unreal Engine"),.5f,.61f,.95f,Fade);
@@ -74,24 +74,33 @@ void AServiceHUD::DrawHUD()
 	}
 	if (Trip->Keypad)
 	{
-		DrawRect(FLinearColor(0,0,0,.78f),0,0,Width,Height);
-		auto Panel=[&](float X,float Y,float W,float H,FLinearColor Color)
+		const ALastService::FKeypadLayout Layout(Width,Height);
+		DrawRect(FLinearColor(0,0,0,.72f),0,0,Width,Height);
+		auto Panel=[&](const FBox2D& Bounds,FLinearColor Color)
 		{
-			DrawRect(Color,Width*.5f+(X-W*.5f)*Unit,Height*.5f+(Y-H*.5f)*Unit,W*Unit,H*Unit);
+			DrawRect(Color,Bounds.Min.X,Bounds.Min.Y,Bounds.GetSize().X,Bounds.GetSize().Y);
 		};
-		Panel(0,0,330,472,FLinearColor(.045f,.063f,.075f));
-		Panel(0,-173,276,74,Trip->Denied>0 ? FLinearColor(.38f,.045f,.015f) : FLinearColor(.006f,.019f,.018f));
+		Panel(Layout.Body(),FLinearColor(.32f,.24f,.13f));
+		Panel(Layout.Rect(0,0,314,456),FLinearColor(.03f,.063f,.046f));
+		for (int32 Side : {-1,1}) for (int32 End : {-1,1})
+			Panel(Layout.Rect(Side*142,End*215,7,7),FLinearColor(.26f,.29f,.29f));
+		Panel(Layout.Rect(0,-218,92,5),FLinearColor(.91f,.06f,.025f));
+		Panel(Layout.Rect(0,-173,276,74),Trip->Denied>0 ? FLinearColor(.38f,.045f,.015f) : FLinearColor(.03f,.013f,.004f));
 		FString Entry;
 		for (int32 I=0;I<4;I++) Entry+=(I<Trip->Digits.Len()?Trip->Digits.Mid(I,1):TEXT("_"))+FString(TEXT("  "));
 		Line(Trip->Denied>0?TEXT("DENIED"):Entry,.5f,.5f-173*Unit/Height,2.1f);
 		for (int32 I=0;I<12;I++)
 		{
-			const float X=(I%3-1)*94, Y=(I/3)*81-79;
-			Panel(X,Y,86,72,Trip->KeyCursor==I?FLinearColor(.06f,.32f,.32f):FLinearColor(.10f,.13f,.15f));
+			const FBox2D Button=Layout.Button(I);
+			const FVector2D Mid=Button.GetCenter();
+			const FLinearColor Face=I==9?FLinearColor(.28f,.06f,.025f):I==11?FLinearColor(.035f,.15f,.15f):FLinearColor(.135f,.122f,.092f);
+			Panel(Button,FLinearColor(.008f,.013f,.018f));
+			Panel(FBox2D(Button.Min+FVector2D(2,2)*Unit,Button.Max-FVector2D(2,6)*Unit),Trip->KeyCursor==I?FLinearColor(.43f,.25f,.052f):Face);
 			const TCHAR* Label=I==9?TEXT("DEL"):I==11?TEXT("OUT"):nullptr;
-			Line(Label?FString(Label):FString::FromInt((I+1)%11),.5f+X*Unit/Width,.5f+Y*Unit/Height,Label?1.2f:1.9f);
+			Line(Label?FString(Label):FString::FromInt((I+1)%11),Mid.X/Width,(Mid.Y-2*Unit)/Height,Label?1.2f:1.9f);
 		}
-		Line(TEXT("0-9   Enter     Arrows + E   Select     Backspace   Delete     Tab   Leave"),.5f,.9f,1.05f);
+		Line(TEXT("Click a key to enter     /     Click outside to leave"),.5f,.88f,1.15f);
+		Line(TEXT("0-9   Enter     Arrows + E   Select     Backspace   Delete     Tab   Leave"),.5f,.93f,1.f);
 		return;
 	}
 	if (Trip->Age<5.5f)
@@ -99,7 +108,8 @@ void AServiceHUD::DrawHUD()
 		const float Fade=1-FMath::SmoothStep(3.8f,5.5f,Trip->Age);
 		DrawRect(FLinearColor(0,0,0,1-FMath::SmoothStep(0.f,1.4f,Trip->Age)),0,0,Width,Height);
 		Line(TEXT("L A S T    S E R V I C E"),.5f,.75f,2.1f,Fade);
-		Line(TEXT("MINASE     /     PLATFORM  02     /     23:58"),.5f,.805f,1,Fade);
+		Line(TEXT("SEVERNAYA     /     PLATFORM  02     /     23:58"),.5f,.805f,1,Fade);
+		Line(TEXT("SEVEROGRAD, RUSSIA     /     DECEMBER 1998"),.5f,.845f,.9f,Fade);
 	}
 	if (Trip->CaptionTime>0) Line(Trip->Caption,.5f,.89f,1.24f,FMath::Min(1.f,Trip->CaptionTime*2));
 	if (Trip->Phase==EJourney::Waiting && Trip->Age>12 && Trip->Age<20) Line(TEXT("WASD   Walk       SHIFT   Hurry       TAB   Work pass"),.5f,.925f,1);
@@ -192,7 +202,7 @@ void ACommuter::Tick(float DeltaSeconds)
 	Rotation.Roll=0;
 	Player->SetControlRotation(Rotation);
 	if (Trip->MotionLocked()) return;
-	GetCharacterMovement()->MaxWalkSpeed=Trip->Crawling?107:Trip->Roof==ERoofState::Crossing?118:Player->IsInputKeyDown(EKeys::LeftShift)?355:213;
+	GetCharacterMovement()->MaxWalkSpeed=Trip->Crawling?107:Trip->Strikes==3 && !Trip->Bolted?390:Trip->Roof==ERoofState::Crossing?118:Player->IsInputKeyDown(EKeys::LeftShift)?355:213;
 	AddMovementInput(GetActorForwardVector(),int(Player->IsInputKeyDown(EKeys::W))-int(Player->IsInputKeyDown(EKeys::S)));
 	AddMovementInput(GetActorRightVector(),int(Player->IsInputKeyDown(EKeys::D))-int(Player->IsInputKeyDown(EKeys::A)));
 	const float Walking=GetVelocity().Size2D();
@@ -224,7 +234,7 @@ ALastService::ALastService()
 	Platform->SetupAttachment(RootComponent);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(TEXT("/Game/LastService/M_NightPrint"));
 	Ink=Surface.Object;
-	for (const TCHAR* Name : {TEXT("Room"),TEXT("Rail"),TEXT("Step"),TEXT("Bell"),TEXT("Slam"),TEXT("Hiss"),TEXT("Brake"),TEXT("Knock"),TEXT("Drone"),TEXT("Signal"),TEXT("Whisper"),TEXT("Skid"),TEXT("Latch"),TEXT("Gale"),TEXT("Turn"),TEXT("Tear"),TEXT("Horn"),TEXT("Impact")})
+	for (const TCHAR* Name : {TEXT("Room"),TEXT("Rail"),TEXT("Step"),TEXT("NorthBell"),TEXT("Slam"),TEXT("Hiss"),TEXT("Brake"),TEXT("Knock"),TEXT("Drone"),TEXT("Signal"),TEXT("Whisper"),TEXT("Skid"),TEXT("Latch"),TEXT("Gale"),TEXT("Turn"),TEXT("Tear"),TEXT("Horn"),TEXT("Impact")})
 	{
 		Sounds.Add(FName(Name),LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/LastService/S_%s.S_%s"),Name,Name)));
 	}
@@ -286,7 +296,7 @@ void ALastService::Enter(EJourney Next)
 		break;
 	case EJourney::Boarding:
 		Edge->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Say(TEXT("The last service.  I need to get home."));
+		Say(TEXT("Last train to Port. It's a long walk home in this cold."));
 		break;
 	case EJourney::Sealing:
 		Seal->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -331,10 +341,10 @@ void ALastService::Tick(float DeltaSeconds)
 	Pulse=FMath::Max(0.f,Pulse-DeltaSeconds*1.6f);
 	if (Phase==EJourney::Waiting)
 	{
-		if (Previous<6 && Elapsed>=6) Say(TEXT("The meeting ran late.  Even the station staff are gone."),5);
+		if (Previous<6 && Elapsed>=6) Say(TEXT("Overtime at the plant again. Where's the rest of my shift?"),5);
 		if (Previous<ArrivalDelay-6 && Elapsed>=ArrivalDelay-6)
 		{
-			Sound(TEXT("Bell"));
+			Sound(TEXT("NorthBell"));
 			Say(TEXT("Please stand behind the yellow line."));
 		}
 		if (Elapsed>=ArrivalDelay) Enter(EJourney::Passing);
@@ -372,7 +382,7 @@ void ALastService::Tick(float DeltaSeconds)
 
 bool ALastService::ViewLocked() const
 {
-	return Phase>=EJourney::Braking || Keypad || Retry>0 || (Seated() && Elapsed>=1.3f) || (Bolted && LockTime<4.4f);
+	return Phase>=EJourney::Braking || Keypad || Retry>0 || (Seated() && Elapsed>=1.3f) || Roof==ERoofState::Ascending || Roof==ERoofState::Descending || (Bolted && LockTime<LockDuration);
 }
 
 bool ALastService::MotionLocked() const
@@ -386,8 +396,13 @@ void ALastService::Posture(ACharacter& Person,float Height)
 	const float Change=Height-Capsule->GetUnscaledCapsuleHalfHeight();
 	Capsule->SetCapsuleHalfHeight(Height);
 	Person.AddActorWorldOffset(V(0,0,Change),false,nullptr,ETeleportType::TeleportPhysics);
-	TInlineComponentArray<UProceduralMeshComponent*> Pieces(&Person);
-	for (auto* Piece:Pieces) Piece->SetVisibility(Height==88);
+	CastChecked<ACommuter>(&Person)->ShowSuit(Height==88);
+}
+
+void ACommuter::ShowSuit(bool Visible)
+{
+	TInlineComponentArray<UProceduralMeshComponent*> Pieces(this);
+	for (auto* Piece:Pieces) Piece->SetVisibility(Visible);
 }
 
 void ALastService::UpdateMap(ACharacter& Person,float DeltaSeconds)
@@ -419,10 +434,10 @@ void ALastService::UpdateMap(ACharacter& Person,float DeltaSeconds)
 	if (Crossed(20.12f)) Sound(TEXT("Step"),.54f,.88f);
 	if (Crossed(21.33f)) Person.GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 
-	if (Crossed(3.1f)) Say(TEXT("Fujino. Four stops and I'm home."),3.6f);
-	if (Crossed(7.6f)) Say(TEXT("We didn't stop at Kawai."),2.4f);
+	if (Crossed(3.1f)) Say(TEXT("Sosny. Four stops and I'm home."),3.6f);
+	if (Crossed(7.6f)) Say(TEXT("We didn't stop at Zavod."),2.4f);
 	if (Crossed(10.36f)) Say(TEXT("Wait. WAIT! That's my stop!"),2.6f);
-	if (Crossed(13.05f)) Say(TEXT("That was Tokyo. There's no track after Tokyo."),2.6f);
+	if (Crossed(13.05f)) Say(TEXT("That was Port. There's only sea past Port."),2.6f);
 	if (Crossed(15.75f)) Say(TEXT("I've got to find the conductor."),2.8f);
 	constexpr float Times[]={4.9f,7.25f,8.7f,9.67f,10.36f,10.93f,11.34f,11.66f};
 	float Progress=0;

@@ -39,8 +39,16 @@ def import_media(audio=True):
 def night_print():
     name = 'M_NightPrint'
     if assets.does_asset_exist(folder + '/' + name):
+        # Update in place: deleting a loaded material's rooted nodes can crash UE 5.9.
         mat = assets.load_asset(folder + '/' + name)
-        graph.delete_all_material_expressions(mat)
+        shader = graph.get_material_property_input_node(mat, u.MaterialProperty.MP_EMISSIVE_COLOR)
+        if not isinstance(shader, u.MaterialExpressionCustom) or len(shader.get_editor_property('inputs')) != 11:
+            raise RuntimeError('Material layout changed. Close Unreal and move M_NightPrint.uasset outside Content before rebuilding.')
+        shader.set_editor_property('description', 'Severnaya station and carriage lighting')
+        shader.set_editor_property('code', Path(__file__).with_name('NightPrint.hlsl').read_text())
+        graph.recompile_material(mat)
+        assert assets.save_loaded_asset(mat, False)
+        return mat.get_path_name()
     else:
         mat = tools.create_asset(name, folder, u.Material, u.MaterialFactoryNew())
     mat.set_editor_properties(dict(two_sided=True, shading_model=u.MaterialShadingModel.MSM_UNLIT))
@@ -52,7 +60,10 @@ def night_print():
         RangeCm=(u.MaterialExpressionPixelDepth, {}),
         Seconds=(u.MaterialExpressionTime, {}),
         Pulse=(u.MaterialExpressionScalarParameter, dict(parameter_name='Pulse')),
-        Travel=(u.MaterialExpressionScalarParameter, dict(parameter_name='Travel')))
+        Travel=(u.MaterialExpressionScalarParameter, dict(parameter_name='Travel')),
+        CabFog=(u.MaterialExpressionScalarParameter, dict(parameter_name='CabFog')),
+        TrainRange=(u.MaterialExpressionScalarParameter, dict(parameter_name='TrainRange')),
+        ToEye=(u.MaterialExpressionCameraVectorWS, {}))
     shader = graph.create_material_expression(mat, u.MaterialExpressionCustom, -450, 0)
     inputs = []
     for key in nodes:
@@ -60,7 +71,7 @@ def night_print():
         slot.set_editor_property('input_name', key)
         inputs.append(slot)
     shader.set_editor_properties(dict(inputs=inputs, output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
-                                      description='Minase fluorescent lighting',
+                                      description='Severnaya station and carriage lighting',
                                       code=Path(__file__).with_name('NightPrint.hlsl').read_text()))
     for i, (key, (kind, props)) in enumerate(nodes.items()):
         node = graph.create_material_expression(mat, kind, -900, i*235-610)

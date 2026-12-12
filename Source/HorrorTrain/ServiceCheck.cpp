@@ -15,7 +15,7 @@ void RunServiceCheck(ALastService& Trip,APlayerController& Player)
 		if (Frames.Contains(Label)) return;
 		Frames.Add(Label);
 		UE_LOG(LogTemp,Display,TEXT("ServiceCheck: %s at %.2f %s"),*Label,Trip.Age,*P.ToString());
-		FScreenshotRequest::RequestScreenshot(TEXT("Minase_")+Label+TEXT(".png"),false,false);
+		FScreenshotRequest::RequestScreenshot(TEXT("Severnaya_")+Label+TEXT(".png"),false,false);
 	};
 	auto Key=[&](const FKey& Input, bool Down)
 	{
@@ -106,7 +106,7 @@ void RunServiceCheck(ALastService& Trip,APlayerController& Player)
 			{4640,0,TEXT("ScrewA"),-30,37,true},
 			{4640,0,TEXT("ScrewB"),30,37,true},
 			{4640,0,TEXT("Vent"),0,78,true},
-			{4640,78,TEXT("Roof"),0,-9},
+			{4726,78,TEXT("Roof"),0,-9},
 			{5440,78,TEXT("RoofRight")},
 			{5440,-76,TEXT("RoofLeft")},
 			{6360,-76,TEXT("Green")},
@@ -127,15 +127,38 @@ void RunServiceCheck(ALastService& Trip,APlayerController& Player)
 		static float HoldUntil=-1;
 		if (Trip.Keypad)
 		{
-			static float Opened=T;
+			static float NextTap=T+.4f;
+			static int32 Step=0;
 			Frame(TEXT("Keypad"));
-			if (Trip.Denied>0) Frame(TEXT("Denied"));
-			const FKey Sequence[]={EKeys::Nine,EKeys::Seven,EKeys::Five,EKeys::Three,EKeys::Six,EKeys::One,EKeys::Eight,EKeys::Four};
-			for (int I=0;I<8;I++)
+			if (Trip.Denied>0) { Frame(TEXT("Denied")); break; }
+			if (T<NextTap) break;
+			struct FTap { const TCHAR* Before; int32 Button; FKey Input=EKeys::LeftMouseButton; };
+			static const FTap Taps[]={
+				{TEXT(""),10},{TEXT("0"),9},{TEXT(""),4},{TEXT("5"),INDEX_NONE},
+				{TEXT(""),8,EKeys::Nine},{TEXT("9"),6,EKeys::Seven},{TEXT("97"),4,EKeys::Five},{TEXT("975"),2,EKeys::Three},
+				{TEXT(""),5},{TEXT("6"),0},{TEXT("61"),7},{TEXT("618"),3}
+			};
+			if (!Player.ShouldShowMouseCursor() || Step>=UE_ARRAY_COUNT(Taps) || Trip.Digits!=Taps[Step].Before || (Step==8 && !Frames.Contains(TEXT("Denied"))))
 			{
-				const float Tap=T-Opened-.4f-I*.28f-(I>=4?1.f:0.f);
-				Key(Sequence[I],Tap>=0 && Tap<.12f);
+				UE_LOG(LogTemp,Error,TEXT("ServiceCheck: keypad step %d, entry '%s'"),Step,*Trip.Digits);
+				FPlatformMisc::RequestExit(false);
+				break;
 			}
+			int32 Width,Height;
+			Player.GetViewportSize(Width,Height);
+			const ALastService::FKeypadLayout Layout(Width,Height);
+			const FTap& Tap=Taps[Step];
+			if (Tap.Button==INDEX_NONE)
+			{
+				Trip.TestKeypadPointer=Layout.Body().Min*.5;
+				Stop--;
+			}
+			else if (Tap.Input==EKeys::LeftMouseButton) Trip.TestKeypadPointer=Layout.Button(Tap.Button).GetCenter();
+			if (Step==4) Frame(TEXT("KeypadReopened"));
+			Player.InputKey(FInputKeyEventArgs::CreateSimulated(Tap.Input,IE_Pressed,1.f));
+			Player.InputKey(FInputKeyEventArgs::CreateSimulated(Tap.Input,IE_Released,0.f));
+			NextTap=T+.28f;
+			Step++;
 			break;
 		}
 		Key(EKeys::Four,false);
@@ -147,7 +170,9 @@ void RunServiceCheck(ALastService& Trip,APlayerController& Player)
 				if (Trip.GrabTime>.3f) Frame(TEXT("Warning")+FString::FromInt(Trip.Strikes));
 				if (Trip.GrabTime>1.2f && Trip.Caught) Frame(TEXT("Face"));
 				if (Trip.GrabTime>2.2f && Trip.Caught) Frame(TEXT("Grab"));
-				if (Trip.GrabTime>2.76f && Trip.Caught) Frame(TEXT("Rip"));
+				if (Trip.GrabTime>2.68f && Trip.Caught) Frame(TEXT("Grip"));
+				if (Trip.GrabTime>3.01f && Trip.Caught) Frame(TEXT("Rip"));
+				if (Trip.GrabTime>3.48f && Trip.Caught) Frame(TEXT("Toss"));
 				if (Trip.Caught)
 				{
 					Right=Trip.DangerSide<0 && P.Y<55;
@@ -164,10 +189,37 @@ void RunServiceCheck(ALastService& Trip,APlayerController& Player)
 		}
 		if (Trip.Bolted && Trip.ViewLocked())
 		{
-			if (Trip.LockTime>1) Frame(TEXT("Bolt"));
+			if (Trip.LockTime>.82f) Frame(TEXT("Rush"));
+			if (Trip.LockTime>1.26f) Frame(TEXT("Slam"));
+			if (Trip.LockTime>1.87f) Frame(TEXT("Wedge"));
+			if (Trip.LockTime>2.51f) Frame(TEXT("Bolt"));
+			if (Trip.LockTime>3.16f) Frame(TEXT("Fists"));
+			if (Trip.LockTime>3.39f) Frame(TEXT("Pound"));
 			break;
 		}
+		if (Trip.Strikes==3 && !Trip.Bolted)
+		{
+			Frame(TEXT("Sprint"));
+			if (P.X>Trip.Cab-300) Frame(TEXT("Pass"));
+		}
 		if (Trip.Bolted) Frame(TEXT("CabWide"));
+		if (Trip.Screws==2 && Trip.Roof==ERoofState::Perched)
+		{
+			static const float Detached=T;
+			Frame(TEXT("Loose"));
+			if (T-Detached>.32f && T-Detached<.69f)
+			{
+				Pitch=-48;
+				if (T-Detached>.63f) Frame(TEXT("Fallen"));
+				break;
+			}
+		}
+		if (Trip.Kicks==2 && Trip.Roof==ERoofState::Crossing)
+		{
+			static const float Kicked=T;
+			if (T-Kicked>.24f) Frame(TEXT("Flying"));
+			if (T-Kicked>.52f) Frame(TEXT("Clatter"));
+		}
 		if (Trip.Climbing())
 		{
 			Pitch=Trip.Roof==ERoofState::Ascending?38:-38;
@@ -196,7 +248,7 @@ void RunServiceCheck(ALastService& Trip,APlayerController& Player)
 					(Label==TEXT("Install") && Trip.DoorHandle!=EHandleState::Carried) ||
 					(Label==TEXT("Backtrack") && !Trip.GhostGone) ||
 					(Label==TEXT("Roof") && (Trip.Screws!=2 || Trip.Roof!=ERoofState::Crossing || P.Z>360)) ||
-					(Label==TEXT("Cab") && (!Trip.AtBrake || !Trip.Unlocked || !Trip.MannequinSeen || Trip.Kicks!=2 || Trip.Caught!=1 || Trip.Strikes!=3 || !Frames.Contains(TEXT("Denied")) || Trip.Roof!=ERoofState::Beyond || Trip.DoorHandle!=EHandleState::Fitted)))
+					(Label==TEXT("Cab") && (Trip.DoorHits!=3 || !Frames.Contains(TEXT("Sprint")) || !Trip.AtBrake || !Trip.Unlocked || !Trip.MannequinSeen || Trip.Kicks!=2 || Trip.Caught!=1 || Trip.Strikes!=3 || !Frames.Contains(TEXT("Denied")) || Trip.Roof!=ERoofState::Beyond || Trip.DoorHandle!=EHandleState::Fitted)))
 				{
 					UE_LOG(LogTemp,Error,TEXT("ServiceCheck: unexpected state at %s"),Target.Name);
 					FPlatformMisc::RequestExit(false);
@@ -220,9 +272,11 @@ void RunServiceCheck(ALastService& Trip,APlayerController& Player)
 	case EJourney::Braking:
 		if (T>.55f) Frame(TEXT("Pull"));
 		if (T>1.8f) Frame(TEXT("Far"));
+		if (T>3.58f) Frame(TEXT("Fog"));
 		if (T>4.7f) Frame(TEXT("Near"));
 		if (T>5.07f) Frame(TEXT("Lights"));
 		if (T>5.21f) Frame(TEXT("Impact"));
+		if (T>5.291f) Frame(TEXT("Ram"));
 		break;
 	case EJourney::Credits:
 		if (T>.4f) Frame(TEXT("Black"));

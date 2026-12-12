@@ -64,6 +64,14 @@ for i, hz in enumerate((659.26, 880, 987.77, 1318.51, 830.61, 659.26)):
     u = np.maximum(0, t - i*.292)
     chime += (tone(u,hz)+.21*tone(u,hz*2.006)+.07*tone(u,hz*3.01))*np.exp(-2.8*u)*(1-np.exp(-100*u))
 save('Bell', chime, .47)
+
+# A worn two-tone platform gong, heard again at half speed in the false station.
+gong = np.zeros_like(t)
+for start, hz in ((0, 523.25), (.64, 392)):
+    u = np.maximum(0, t-start)
+    for ratio, gain, fall in ((1,1,1.9), (1.006,.47,2), (2.67,.45,4.2), (4.16,.26,6.1)):
+        gong += gain*tone(u,hz*ratio)*np.exp(-fall*u)*(1-np.exp(-300*u))
+save('NorthBell', np.tanh(gong), .48)
 t = clock(5.4)
 save('Brake', (wind(t, 33, 360)+.4*wind(t, 1350, 4900)+tone(t, 884-40*t)+
      .62*tone(t, 911-42*t))*np.sin(t*np.pi/5.4)**1.4 + 1.6*wind(t, 41, 155)*np.exp(-7*abs(t-4.74)))

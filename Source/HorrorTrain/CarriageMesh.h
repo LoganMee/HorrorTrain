@@ -12,7 +12,7 @@ namespace Service
 	enum Art { Plain, Tile, Stone, Tactile, StationName, Overhead, Route, StationReverse, Board,
 		Advert, Warning, PlatformNumber, TrainLogo, DoorMark, Glass, Fabric, Carpet, Panel,
 		Reserved, Eye, Stain, ExitSign, Brake, Gauge, Face, Id, CabArrow, Poster, Display, Vent,
-		Wall, Stripes, CarSigns, TripMap=41, KeysPanel, PlatformArrow, PillarDigits, OncomingSign=54, FleetPlate,
+		Wall, Stripes, CarSigns, TripMap=41, RailEmblem, PlatformArrow, PillarDigits, OncomingSign=54, FleetPlate,
 		PressureDials, Speedometer, SpeedAlert, Annunciator, Timetable, Notches, BrakePlate, CabPlate };
 }
 
@@ -86,3 +86,11 @@ public:
 		Target->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 };
+
+namespace Service
+{
+	// The platform and the collision sequence show opposite ends of the same service.
+	constexpr uint32 CoachGreen=0x285849, CoachCream=0xedd6a2, CoachRed=0xb8402d, CoachRoof=0x858c86;
+	constexpr double MotorLength=470;
+	void MotorCab(FCarriageMesh& Mesh, bool Returning);
+}

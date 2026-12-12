@@ -4,8 +4,11 @@
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
+#include "Engine/GameViewportClient.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Widgets/SViewport.h"
 
 using namespace Service;
 
@@ -13,6 +16,36 @@ namespace
 {
 
 	constexpr int32 VentOffsets[]={480,1160};
+	constexpr float LoosePitch=6.f;
+	const double LooseHeight=244-49*FMath::Sin(FMath::DegreesToRadians(LoosePitch));
+
+	void FallPanel(ALastService& Trip,UProceduralMeshComponent& Part,bool IsHatch,float& Time,float DeltaSeconds)
+	{
+		const float Hit=IsHatch?.5f:.64f;
+		const float Previous=Time;
+		Time+=DeltaSeconds;
+		auto Crossed=[&](float At){ return Previous<At && Time>=At; };
+		if (Crossed(Hit)) Trip.Sound(TEXT("Slam"),IsHatch?1.f:.82f,IsHatch?.73f:1.26f);
+		if (Crossed(Hit+.18f)) Trip.Sound(TEXT("Latch"),.76f,IsHatch?.85f:1.4f);
+		if (Crossed(Hit+.32f)) Trip.Sound(TEXT("Knock"),.4f,1.36f);
+
+		const float Fall=FMath::Min(Time/Hit,1.f);
+		const float Bounce=FMath::Clamp((Time-Hit)/.18f,0.f,1.f);
+		const float Settle=FMath::Clamp((Time-Hit-.18f)/.14f,0.f,1.f);
+		const float Pitch=(IsHatch?-5-313*Fall:LoosePitch-144*Fall*Fall)-51*Bounce+9*Settle;
+		auto FloorAt=[&](float Degrees)
+		{
+			const float Angle=FMath::DegreesToRadians(Degrees);
+			return (IsHatch?54:52)*FMath::Abs(FMath::Sin(Angle))+(IsHatch?3.5f:2.f)*FMath::Abs(FMath::Cos(Angle))+(IsHatch?1.5f:0.f);
+		};
+		const double Height=FMath::Lerp(IsHatch?294.:LooseHeight,double(FloorAt(42)),Fall)+490*Hit*Hit*Fall*(1-Fall);
+		const float Lift=48*Bounce*(1-Bounce)+12*Settle*(1-Settle);
+		const float Throw=IsHatch?FMath::Max(0.f,(Fall-.42f)/.58f):Fall*(2-Fall);
+		const double Along=(IsHatch?ALastService::Hatch:ALastService::VentX)+(IsHatch?90:134)*Throw+25*Bounce+5*Settle;
+		const double Yaw=(IsHatch?-9:11)*Throw;
+		Part.SetRelativeLocationAndRotation(V(Along,0,(Fall<1?Height:FloorAt(Pitch))+Lift),FRotator(Pitch,Yaw,0));
+		if (Time>=Hit+.32f) Time=-1;
+	}
 
 	void Brass(FCarriageMesh& Part)
 	{
@@ -60,10 +93,10 @@ void ALastService::BuildTasks()
 		}
 	}
 	FCarriageMesh Lid;
-	Lid.Box(V(0,0,0),V(111,104,7),0x325a5b,Panel);
+	Lid.Box(V(0,0,0),V(108,101,7),0x285849,Panel);
 	Lid.Box(V(0,0,5),V(87,72,4),0x101b23);
 	Lid.Rod(V(0,-18,11),V(0,18,11),4,Gold);
-	Lid.Box(V(0,0,-5),V(36,12,6),Gold);
+	Lid.Box(V(0,0,-4),V(36,12,1),Gold);
 	RoofLid=Draw(Train,Lid,V(VentX,0,294));
 	DropLid=Draw(Train,Lid,V(Hatch,0,294));
 	for (int32 Side : {-1,1})
@@ -82,18 +115,19 @@ void ALastService::BuildTasks()
 		}
 	}
 	FCarriageMesh Grill;
-	Grill.Box(V(0,0,0),V(109,102,4),0x748088,Panel);
-	Grill.Box(V(0,0,-2),V(93,88,2),Tar);
-	for (int32 I=-6;I<=6;I++) Grill.Box(V(I*7,0,-4),V(4,84,2),Steel,Plain,FRotator(16,0,0));
-	VentCover=Draw(Train,Grill,V(VentX,0,247));
+	Grill.Fx=UV(2,3);
+	Grill.Tint=V(.61,.77,.94);
+	Grill.Box(V(0,0,0),V(104,57,4),0x879293,Vent);
+	VentCover=Draw(Train,Grill,V(VentX,0,LooseHeight));
+	VentCover->SetRelativeRotation(FRotator(LoosePitch,0,0));
 	for (int32 Side:{-1,1})
 	{
 		FCarriageMesh Screw;
 		Screw.Rod(V(0,0,-6),V(0,0,0),1.35,Steel);
 		Screw.Rod(V(0,0,-7),V(0,0,-5),3.5,0xc39356,12);
 		Screw.Box(V(0,0,-7),V(1,6,1),Black);
-		Fasteners.Add(Draw(Train,Screw,V(VentX+49,Side*28,245)));
-		Details.Rod(V(VentX-52,Side*42,242),V(VentX-52,Side*42,247),2,Tar);
+		Fasteners.Add(Draw(Train,Screw,V(VentX+49,Side*22,245)));
+		Details.Rod(V(VentX+49,Side*22,246),V(VentX+57,Side*22,248),2,Steel);
 	}
 	Details.Fx=UV(7,0);
 	Details.Box(V(Hatch+84,0,310),V(12,97,15),0x39e8a4);
@@ -103,27 +137,53 @@ void ALastService::BuildTasks()
 	{
 		const int32 Side=I?1:-1, X=VentX+VentOffsets[I];
 		const V Center(X,Side*60,354);
-		Details.Box(Center,V(174,160,112),0x49545a,Panel);
+		Details.Box(Center,V(174,160,112),0x42605a,Panel);
 		Details.Box(Center+V(-88,0,0),V(4,144,78),0x292c33,Vent);
 		Details.Box(Center+V(-89,0,47),V(5,158,16),Gold,Stripes);
 		Block(Train,Center,V(180,160,112));
 	}
 	Draw(Train,Details);
 	FCarriageMesh Pad;
-	Pad.Box(V(0,0,0),V(8,34,52),Steel,Panel);
-	Pad.Sign(V(-4.2,0,0),31,48,0,KeysPanel);
+	Pad.Box(V(-1,0,0),V(2,19,28),Tar);
+	Pad.Box(V(-2.6,0,0),V(2,18.4,27.4),0xb09565);
+	Pad.Box(V(-3.6,0,0),V(.6,16.6,25.6),0x315346);
+	Pad.Box(V(-3.9,0,9),V(.5,14.4,4.6),Black);
+	for (int32 Side : {-1,1}) for (int32 End : {-1,1})
+		Pad.Box(V(-3.95,Side*7.65,End*12),V(.2,.65,.65),Steel);
+	constexpr uint8 Segments[]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
+	const V Strokes[]={V(0,0,1),V(0,.6,.5),V(0,.6,-.5),V(0,0,-1),V(0,-.6,-.5),V(0,-.6,.5),V::ZeroVector};
+	for (int32 Index=0;Index<12;Index++)
+	{
+		const V Key(-4.45,(Index%3-1)*5,3.9-(Index/3)*4.35);
+		Pad.Box(Key,V(1.2,4.6,3.9),Black);
+		Pad.Box(Key+V(-.6,0,0),V(.6,4.2,3.5),Index==9?0xa04026:Index==11?0x286a6c:0x726653);
+		const V Face=Key+V(-.92,0,0);
+		if (Index==9 || Index==11)
+		{
+			const int32 Direction=Index==9?-1:1;
+			Pad.Sign(Face,2,.32,0,Plain,White);
+			for (int32 Side : {-1,1}) Pad.Box(Face+V(0,.65*Direction,.4*Side),V(.06,1.4,.3),White,Plain,FRotator(0,0,45*Side*Direction));
+		}
+		else for (int32 Bit=0;Bit<7;Bit++)
+		{
+			if (!(Segments[(Index+1)%11] & (1<<Bit))) continue;
+			const bool Horizontal=Bit%3==0;
+			Pad.Sign(Face+Strokes[Bit],Horizontal?1.4:.28,Horizontal?.28:1,0,Plain,White);
+		}
+	}
 	Pad.Fx=UV(7,0);
-	Pad.Box(V(-4.4,0,25),V(1,23,2),Red);
-	Draw(Gates[4],Pad,V(-14,0,135));
+	for (int32 Slot=0;Slot<4;Slot++) Pad.Sign(V(-4.2,(Slot-1.5)*3,8.5),1.65,.3,0,Plain,0xffb345);
+	Pad.Box(V(-4.2,0,11.95),V(.3,6,.65),Red);
+	auto* Housing=Draw(Gates[4],Pad,V(-4,-44.5,138));
 	FCarriageMesh Light;
 	Light.Fx=UV(7,0);
-	Light.Box(V(0,0,0),V(1,24,2),0x29ff84);
-	StatusLED=Draw(Gates[4],Light,V(-19,0,160));
+	Light.Box(V(0,0,0),V(.4,6.1,.75),0x29ff84);
+	StatusLED=Draw(Housing,Light,V(-4.4,0,11.95));
 
 	// A coat and a wig conceal the resin joints until the passenger is seen in profile.
 	const V SeatCenter(5*Length+126,73,0);
 	FCarriageMesh Doll,Wig;
-	const uint32 Ivory=0xf9e3c6, Coat=0x9c5754, Hair=0x271d20;
+	const uint32 Ivory=0xf9e3c6, Coat=0x557b76, Hair=0x271d20;
 	Doll.Box(V(1,0,84),V(28,39,60),Coat,Fabric,FRotator(-5,0,0));
 	Doll.Box(V(17,0,61),V(52,40,18),Coat,Fabric);
 	Doll.Box(V(40,0,42),V(13,39,35),Coat,Fabric);
@@ -147,6 +207,13 @@ void ALastService::BuildTasks()
 	Doll.Box(V(16,0,134),V(4,3,5),Ivory);
 	Wig.Rod(V(4,0,134),V(3,0,153),14,Hair,16);
 	Wig.Box(V(1,0,151),V(21,24,13),Hair);
+	// The wool beret falls with the wig, leaving bare resin behind.
+	Wig.Rod(V(2,0,148),V(-1,2,156),16,0x942236,16);
+	Wig.Rod(V(-1,2,156),V(-3,2,161),14,0x77222b,16);
+	Wig.Box(V(-3,2,160),V(20,20,3),0x77222b);
+	Wig.Box(V(-3,2,162),V(4,4,3),0x942236);
+	Doll.Box(V(0,0,113),V(32,43,7),0xc9ab84,Fabric);
+	Doll.Box(V(17,-9,100),V(4,12,27),0xc9ab84,Fabric);
 	Wig.Rod(V(3,0,153),V(1,0,157),10,Hair,14);
 	for (int32 I=-5;I<=5;I++) Wig.Rod(V(-12,I*2.4,98+I%3*4),V(-6,I*2.4,149),2.3,Hair);
 	Draw(Train,Doll,SeatCenter);
@@ -173,43 +240,106 @@ void ALastService::UpdateClimb(ACharacter& Person,float DeltaSeconds)
 		return;
 	}
 	const bool Up=Roof==ERoofState::Ascending;
-	const float Z=FMath::SmoothStep(.32f,1.86f,ClimbTime);
-	const float Slide=Up?FMath::SmoothStep(0.f,.36f,ClimbTime):1.f;
-	const int32 X=Up?VentX:Hatch;
-	(Up?RoofLid:DropLid)->SetRelativeLocation(V(X,-110*Slide,294));
-	V Destination=FMath::Lerp(ClimbFrom,V(DoorX+X,0,ClimbFrom.Z),FMath::SmoothStep(0.f,.4f,ClimbTime));
-	Destination.Z=FMath::Lerp(ClimbFrom.Z,Up?RoofHeight+90.15:57.15,Z);
-	// Tuck under the passing bridges before the capsule changes at the lip.
-	const float Eye=Up?FMath::Lerp(72.f,8.f,Z):FMath::Lerp(41.f,105.f,Z);
-	CastChecked<ACommuter>(&Person)->Camera->SetRelativeLocation(V(9,0,Eye));
+	auto Ease=[&](float From,float To){ return FMath::SmoothStep(From,To,ClimbTime); };
+	auto Crossed=[&](float At){ return Prev<At && ClimbTime>=At; };
+	ACommuter& Rider=*CastChecked<ACommuter>(&Person);
+	APlayerController* Player=GetWorld()->GetFirstPlayerController();
+	V Destination=ClimbFrom;
+	if (Up)
+	{
+		const FRotator Hinge(0,0,-101*Ease(.1f,.47f));
+		RoofLid->SetRelativeLocationAndRotation(V(VentX,-50.5,294)+Hinge.RotateVector(V(0,50.5,0)),Hinge);
+		const float Load=Ease(0,.22f);
+		const float Jump=FMath::Clamp((ClimbTime-.22f)/.46f,0.f,1.f);
+		const float Catch=Ease(.64f,.83f);
+		const float Pull=Ease(.83f,1.38f);
+		const float Over=Ease(.96f,1.46f);
+		const float Land=Ease(1.34f,1.48f)-Ease(1.48f,1.77f);
+		Destination.X+=86*Over;
+		const double Hanging=ClimbFrom.Z-17*Load+119*Jump*(2-Jump)-9*Catch;
+		Destination.Z=FMath::Lerp(Hanging,RoofHeight+57.15,Pull);
+		Rider.Camera->SetRelativeLocation(V(9+10*(Pull-Over),-5*(Catch-Over),105-64*Pull-16*Land));
+		const float Pitch=55-49*Ease(.28f,.75f)-15*Pull-7*Land;
+		Player->SetControlRotation(FMath::Lerp(StartView,FRotator(Pitch,0,4*(Catch-Over)-2*Land),Ease(0,.43f)));
+		if (Crossed(.22f)) Sound(TEXT("Step"),.93f,.78f);
+		if (Crossed(.63f)) Sound(TEXT("Latch"),.66f,.69f);
+		if (Crossed(1.38f)) Sound(TEXT("Step"),1.f,.65f);
+	}
+	else
+	{
+		const float Align=Ease(0,.46f);
+		const float Drop=FMath::Square(FMath::Clamp((ClimbTime-.46f)/.74f,0.f,1.f));
+		const float Land=Ease(1.2f,1.33f)-Ease(1.33f,1.67f);
+		Destination=FMath::Lerp(ClimbFrom,V(DoorX+Hatch,0,ClimbFrom.Z),Align);
+		Destination.Z=FMath::Lerp(ClimbFrom.Z,57.15,Drop);
+		Rider.Camera->SetRelativeLocation(V(9,0,41-18*Align+82*Drop-21*Land));
+		Player->SetControlRotation(FMath::Lerp(StartView,FRotator(-66+58*Ease(.55f,1.22f)-9*Land,0,3*Land),Align));
+		if (Crossed(.46f)) Sound(TEXT("Latch"),.43f,.8f);
+		if (Crossed(1.2f)) Sound(TEXT("Step"),1.f,.63f);
+	}
 	Person.SetActorLocation(Destination,false,nullptr,ETeleportType::TeleportPhysics);
-	if (Prev<.5f && ClimbTime>=.5f) Sound(TEXT("Latch"),.43f,.8f);
-	if (ClimbTime<1.86f) return;
+	if (ClimbTime<(Up?1.77f:1.67f)) return;
 	Roof=Up?ERoofState::Crossing:ERoofState::Beyond;
-	Posture(Person,Up?55:88);
-	CastChecked<ACommuter>(&Person)->Camera->SetRelativeLocation(V(9,0,Up?41:72));
+	if (!Up) Posture(Person,88);
+	Rider.Camera->SetRelativeLocation(V(9,0,Up?41:72));
 	Person.GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	Sound(TEXT("Step"),.8f,.74f);
 	if (Up) Say(TEXT("Keep low. Keep low."),2.4f);
 	else
 	{
 		if (IsValid(Wind)) Wind->FadeOut(.65f,0);
-		Sound(TEXT("Bell"),.6f,.65f);
-		Say(TEXT("Minase? I never got off the train."));
+		Sound(TEXT("NorthBell"),.6f,.65f);
+		Say(TEXT("Severnaya? I never got off the train."));
 	}
+}
+
+void ALastService::SetKeypad(APlayerController& Player,bool Open)
+{
+	Keypad=Open;
+	Player.SetShowMouseCursor(Open);
+	if (Open)
+	{
+		Digits.Reset();
+		Denied=0;
+		KeyCursor=4;
+		LastKeypadPointer=FVector2D::ZeroVector;
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		if (auto* Viewport=GetWorld()->GetGameViewport()) Mode.SetWidgetToFocus(Viewport->GetGameViewportWidget());
+		Player.SetInputMode(Mode);
+	}
+	else Player.SetInputMode(FInputModeGameOnly());
 }
 
 void ALastService::UpdateKeypad(APlayerController& Player)
 {
 	auto Hit=[&](const FKey& Key){return Player.WasInputKeyJustPressed(Key);};
-	if (Hit(EKeys::Tab)) { Keypad=false; return; }
+	FVector2D Pointer;
+	bool HasPointer=Player.GetMousePosition(Pointer.X,Pointer.Y);
+#if WITH_EDITOR
+	if (TestKeypadPointer.IsSet()) { Pointer=TestKeypadPointer.GetValue(); HasPointer=true; }
+#endif
+	const bool Click=HasPointer && Hit(EKeys::LeftMouseButton);
+	int32 Hover=INDEX_NONE;
+	if (HasPointer && (Click || Pointer!=LastKeypadPointer))
+	{
+		LastKeypadPointer=Pointer;
+		int32 Width,Height;
+		Player.GetViewportSize(Width,Height);
+		const FKeypadLayout Layout(Width,Height);
+		if (Click && !Layout.Body().IsInsideOrOn(Pointer)) { SetKeypad(Player,false); return; }
+		for (int32 Index=0;Index<12;Index++) if (Layout.Button(Index).IsInsideOrOn(Pointer)) { Hover=Index; break; }
+		if (Hover!=INDEX_NONE) KeyCursor=Hover;
+	}
+	if (!Click && Denied<=0)
+	{
+		if (Hit(EKeys::Up)) KeyCursor=(KeyCursor+9)%12;
+		if (Hit(EKeys::Down)) KeyCursor=(KeyCursor+3)%12;
+		if (Hit(EKeys::Left)) KeyCursor=(KeyCursor+11)%12;
+		if (Hit(EKeys::Right)) KeyCursor=(KeyCursor+1)%12;
+	}
+	const bool Select=(Click && Hover!=INDEX_NONE) || Hit(EKeys::E) || Hit(EKeys::Enter);
+	if (Hit(EKeys::Tab) || (Select && KeyCursor==11)) { SetKeypad(Player,false); return; }
 	if (Denied>0) return;
-	if (Hit(EKeys::Up)) KeyCursor=(KeyCursor+9)%12;
-	if (Hit(EKeys::Down)) KeyCursor=(KeyCursor+3)%12;
-	if (Hit(EKeys::Left)) KeyCursor=(KeyCursor+11)%12;
-	if (Hit(EKeys::Right)) KeyCursor=(KeyCursor+1)%12;
-	const bool Select=Hit(EKeys::E) || Hit(EKeys::Enter);
-	if (Select && KeyCursor==11) { Keypad=false; return; }
 	if (Hit(EKeys::BackSpace) || (Select && KeyCursor==9))
 	{
 		if (!Digits.IsEmpty()) Digits.LeftChopInline(1);
@@ -233,7 +363,7 @@ void ALastService::UpdateKeypad(APlayerController& Player)
 		return;
 	}
 	Unlocked=true;
-	Keypad=false;
+	SetKeypad(Player,false);
 	StatusLED->SetVisibility(true);
 	Sound(TEXT("Latch"));
 }
@@ -243,6 +373,7 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 	Prompt.Reset();
 	Denied=FMath::Max(0.f,Denied-DeltaSeconds);
 	TurnTime=FMath::Max(0.f,TurnTime-DeltaSeconds);
+	if (PanelTime>=0) FallPanel(*this,Kicks==2?*DropLid:*VentCover,Kicks==2,PanelTime,DeltaSeconds);
 	APlayerController* Player=GetWorld()->GetFirstPlayerController();
 	ACharacter* Person=Player->GetCharacter();
 	if (!Person) return;
@@ -255,9 +386,21 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 	const V Look=Player->GetControlRotation().Vector();
 	auto BeginMove=[&](ERoofState State)
 	{
-		ClimbFrom=Person->GetActorLocation();
 		Person->GetCharacterMovement()->StopMovementImmediately();
 		Person->GetCharacterMovement()->DisableMovement();
+		ACommuter& Rider=*CastChecked<ACommuter>(Person);
+		if (State==ERoofState::Stepping)
+		{
+			Rider.ShowSuit(false);
+			Rider.Camera->SetRelativeLocation(V(9,0,72));
+		}
+		if (State==ERoofState::Ascending)
+		{
+			Posture(*Person,55);
+			Rider.Camera->SetRelativeLocation(V(9,0,105));
+		}
+		StartView=Player->GetControlRotation();
+		ClimbFrom=Person->GetActorLocation();
 		Roof=State;
 		ClimbTime=0;
 		Prompt.Reset();
@@ -271,7 +414,6 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 	}
 	if (Roof==ERoofState::Perched)
 	{
-		if (Screws==2) VentCover->SetRelativeLocation(V(VentX,-111*FMath::SmoothStep(0.f,.55f,.68f-TurnTime),247));
 		if (TurnTime>0) return;
 		if (Look.Z<.38)
 		{
@@ -279,6 +421,7 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 			if (Use)
 			{
 				Person->SetActorLocation(V(DoorX+VentX-82,0,90.15));
+				CastChecked<ACommuter>(Person)->ShowSuit(true);
 				Person->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 				Roof=ERoofState::Inside;
 			}
@@ -293,6 +436,7 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 				if (!Fasteners[Side]->IsVisible()) Side=1-Side;
 				Fasteners[Side]->SetVisibility(false);
 				Screws++;
+				if (Screws==2) PanelTime=0;
 				TurnTime=.68f;
 				Sound(TEXT("Turn"));
 			}
@@ -312,7 +456,6 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 	}
 	if (Roof==ERoofState::Crossing)
 	{
-		if (Kicks==2) DropLid->SetRelativeLocation(V(Hatch,-110*FMath::SmoothStep(0.f,.42f,.58f-TurnTime),294));
 		if (FMath::Abs(X-Hatch)>110 || TurnTime>0 || Look.Z>-.16) return;
 		Prompt=Kicks==2?TEXT("Climb down"):Kicks==1?TEXT("Kick again"):TEXT("Kick jammed hatch");
 		if (Use)
@@ -323,7 +466,8 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 				Kicks++;
 				TurnTime=.58f;
 				Sound(TEXT("Slam"),.92f,Kicks==1?.7f:1.2f);
-				DropLid->SetRelativeRotation(FRotator(Kicks==1?5:0,0,0));
+				if (Kicks==1) DropLid->SetRelativeRotation(FRotator(-5,0,0));
+				else PanelTime=0;
 			}
 		}
 		return;
@@ -391,8 +535,7 @@ void ALastService::UpdateTasks(const FVector& Local,float DeltaSeconds)
 		Prompt=TEXT("Use keypad");
 		if (Use)
 		{
-			Keypad=true;
-			Digits.Reset();
+			SetKeypad(*Player,true);
 			Person->GetCharacterMovement()->StopMovementImmediately();
 		}
 	}

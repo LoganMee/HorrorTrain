@@ -1,55 +1,35 @@
-# HorrorTrain
+# LAST SERVICE
 
-Unreal Engine 5.9 C++ game project. Private repository: https://github.com/LoganMee/HorrorTrain
+*Your stop is behind you. The train is still accelerating.*
 
-## Last Service
+![An empty Soviet-era platform beneath cold fluorescent lights](docs/screenshots/severnaya-platform.jpg)
 
-Open `HorrorTrain.uproject` and press **Play** in `/Game/LastService/L_Minase`. Use Default Player Start. The platform is visible in the editor; the train, collision, tunnel and journey are built when play starts.
+A first-person psychological horror game aboard the last commuter train through northern Russia. Search deserted carriages, solve unsettling puzzles, and reach the conductor before the journey takes you somewhere you cannot come back from.
 
-Look with the mouse, walk with WASD, hold Left Shift to hurry and hold Tab to check Naoki Sato's work pass and inventory. The train arrives at 30 seconds, passes for another 60 and brakes over the last 1.55 seconds. Board the open doors. The camera zooms in on the route display over the door. Once Naoki stands up automatically, follow the decreasing car numbers from 09 to 01.
+## The last train home
 
-Use E to interact. Check the seats from different angles. You can stand on a seat, look up to work on the vent, or look down to step off. Roof crouching and the final crawl are automatic. Use WASD to steer, and look down to interact with hatches. On the keypad use 0-9 or arrows and E, Backspace to delete and Tab to leave. The final encounter retries from its entrance if caught. Use E at the brake and R after the credits appear to replay.
+Severograd. December, 1998. After another late shift at the power plant, Aleksei Morozov waits alone on Severnaya's freezing platform. The 23:58 should take him home.
 
-For quick iteration, select **Minase | Last Service** in the Outliner and adjust Arrival Delay and Passing Duration under Schedule. Restore 30 and 60 before saving the map. The train runs along +X, with the station actor at the origin.
+The train arrives. Every carriage is empty. Then it passes his stop. And the next. And the last station on the line.
 
-The imported assets in `Content/LastService` are sufficient to play. To regenerate source media, run `python Tools/LineArt.py` and `python Tools/LineAudio.py` with Pillow, NumPy, SciPy and the Windows Yu Gothic Bold and Bahnschrift fonts installed. From the Unreal Python console, run `import runpy; service = runpy.run_path(unreal.Paths.project_dir() + 'Tools/ImportService.py')`, then `service['import_media']()` to update the atlas and import missing sounds or `service['night_print']()` to rebuild the material from `Tools/NightPrint.hlsl`. The importer skips existing sounds because replacing a loaded SoundWave can crash the UE 5.9 editor. To replace a sound, close Unreal, move its `.uasset` outside `Content` as a backup, reopen the project, and run the importer with the sound name, e.g. `service['import_media'](['Skid'])`. Restart the editor to load the new sound before playing.
+Somewhere ahead, there must be someone who can stop it.
 
-The editor development build includes a standalone route check. Launch `UnrealEditor.exe "<full path to HorrorTrain.uproject>" -game -ServiceTest -RenderOffscreen -windowed -ResX=1280 -ResY=720 -UseFixedTimeStep -FPS=30 -unattended -log=ServiceTest.log` with the editor closed. It uses simulated key events and scripted view rotations to board, watch the missed stop, recover and fit the handle, revisit the apparition, climb through the vent, cross the roof, try a wrong keypad code, unlock the door, pass the mannequin, fail and retry the final crawl, bolt the cab, brake, reach credits and restart. Check `Saved/Logs/ServiceTest.log` for `ServiceCheck: Replay` and inspect `Saved/Screenshots/WindowsEditor/Minase_*.png`. The check exits the standalone process automatically.
+![The doors of the last train stand open on the deserted platform](docs/screenshots/last-train.jpg)
 
-## Requirements
+## Keep moving forward
 
-Unreal Engine 5.9, Visual Studio 2022 with Game development with C++ and a Windows SDK, Git and Git LFS. Install Git LFS before cloning. Generated binaries, caches, IDE files, and local Python environments are excluded from Git.
+Explore a train that grows stranger with every carriage. Inspect the seats, read the signs, and search for a way through doors that should open. When the aisle offers no way forward, the roof may be your only route.
 
-## Unreal MCP
+![Warm wood panels and worn seats inside an empty passenger carriage](docs/screenshots/empty-carriage.jpg)
 
-This project uses Epic's built-in **Unreal MCP** (`ModelContextProtocol`) and **All Toolsets** (`AllToolsets`) plugins. No third-party MCP plugin or custom bridge is required.
+- **A familiar journey turning wrong.** A quiet commute gives way to impossible spaces, strange passengers, and the feeling that something knows you.
+- **Observe, search, and improvise.** Find missing parts, decipher environmental clues, and force a path toward the front of the train.
+- **Nowhere to get off.** Cross the carriage roofs beneath a low tunnel ceiling while the tracks thunder below.
+- **A cold, forgotten world.** Soviet concrete, pale marble, worn upholstery, Cyrillic signs, and stylized low-resolution visuals.
+- **Listen carefully.** Fluorescent hum, rattling steel, and sounds from carriages that ought to be empty.
 
-Auto Start Server is enabled in `Config/DefaultEditorPerProjectUserSettings.ini`. Opening `HorrorTrain.uproject` starts the MCP endpoint at `http://127.0.0.1:8000/mcp`. Keep it local. Tool search is enabled: the four discovery/dispatch tools expose the installed toolsets on demand.
+![A narrow path across the train roof beneath the tunnel ceiling](docs/screenshots/above-the-carriages.jpg)
 
-The project `.codex/config.toml` was generated by Unreal itself using the console command:
+**Find the conductor. Stop the train. Get home.**
 
-```
-ModelContextProtocol.GenerateClientConfig Codex
-```
-
-T3's project-scoped `unreal-mcp` server uses the same URL. T3 server registration is managed through T3, separately from the plugin-generated Codex file. The editor must be open and finish startup before tools can run. Only one editor should use port 8000 at a time.
-
-## Verification
-
-The Python MCP SDK is used only for repeatable verification, not to host the server:
-
-```powershell
-python -m venv Tools/UnrealMCP/.venv
-Tools/UnrealMCP/.venv/Scripts/python.exe -m pip install -r Tools/UnrealMCP/requirements.txt
-Tools/UnrealMCP/.venv/Scripts/python.exe Tools/UnrealMCP/verify_setup.py
-```
-
-Run with no unsaved editor work. Verification checks MCP initialization, tool and schema discovery, direct native asset listing, editor Python, temporary level creation, actor placement/transforms/selection, material creation/assignment, Blueprint creation/compilation, saving/reloading, and cleanup. It restores the original map and deletes test assets. Results are saved under `Saved/`.
-
-All Toolsets makes many specialized tools available. The smoke test exercises common development operations; it does not exhaustively exercise every animation, Niagara, PCG, physics, or other specialized tool.
-
-The optional VisualStudioTools plugin is disabled because its module is not installed in this engine. C++ compilation works without it.
-
-## Verified setup (2026-12-12)
-
-C++ Editor Development build passed. A normal editor launch, without a server-start argument, started Unreal MCP automatically. Discovery and schema inspection passed for 120 toolsets and 2357 tools. The end-to-end editor checks above and expected-error handling passed. The original First Person map was restored and temporary test assets removed.
+*A game by Logan. Currently in development. Screenshots show gameplay from the current build.*
