@@ -31,5 +31,3 @@ Explore a train that grows stranger with every carriage. Inspect the seats, read
 ![A narrow path across the train roof beneath the tunnel ceiling](docs/screenshots/above-the-carriages.jpg)
 
 **Find the conductor. Stop the train. Get home.**
-
-*A game by Logan. Currently in development. Screenshots show gameplay from the current build.*
